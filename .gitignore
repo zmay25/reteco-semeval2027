@@ -1,0 +1,11 @@
+# Never uploaded: big, personal, or rebuildable. See README "What's in here".
+/data
+/runs
+/vendor
+.venv*/
+*.sqlite
+*.trec
+__pycache__/
+*.pyc
+.DS_Store
+.env

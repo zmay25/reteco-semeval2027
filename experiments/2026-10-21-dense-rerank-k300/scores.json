@@ -1,0 +1,1 @@
+{"who":"Zach","summary":"Re-rank BM25 top-300 by meaning (nomic-embed-text via Ollama)","dev":{"1a":0.2872,"1b":0.2954},"train":{"1a":0.2290,"1b":0.2426}}

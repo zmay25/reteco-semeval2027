@@ -1,0 +1,11 @@
+# Results
+
+Macro nDCG@10 over the 13 Track 1 domains. Built by `make results` from `experiments/*/scores.json`.
+Tune on **train**; **dev** is the held-out check. Best dev 1a first.
+
+| Experiment | Who | dev 1a | dev 1b | train 1a | train 1b | Notes |
+|---|---|---:|---:|---:|---:|---|
+| [2026-10-21-dense-rerank-k1000](experiments/2026-10-21-dense-rerank-k1000/NOTES.md) | Zach | 0.2943 | 0.3160 | — | — | Current best: re-rank BM25 top-1000 by meaning |
+| [2026-10-21-dense-rerank-k300](experiments/2026-10-21-dense-rerank-k300/NOTES.md) | Zach | 0.2872 | 0.2954 | 0.2290 | 0.2426 | Re-rank BM25 top-300 by meaning (nomic-embed-text via Ollama) |
+| [2026-10-21-bm25-temporal-queries](experiments/2026-10-21-bm25-temporal-queries/NOTES.md) | Zach | 0.1190 | 0.1230 | 0.1136 | 0.1069 | Adds time anchors, signals and the guidance summary to each query |
+| [2026-10-21-bm25-official-baseline](experiments/2026-10-21-bm25-official-baseline/NOTES.md) | Zach | 0.1147 | 0.1177 | — | — | Official BM25 starter kit; matches the published numbers exactly |
