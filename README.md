@@ -68,6 +68,8 @@ Open decisions: team name, registration contact, 1a vs 1b split.
 
 ## Class project progress
 
+For class, we are building on the existing Track 1 code to study **1a (temporal retrieval)** and **2a (conversational retrieval)**. Each pair produces a ranked list of passages.
+
 Replace Person 1–4 with names after the team meeting. Dates are team targets for 2026. December 4 is the tentative class deadline.
 
 ### Group 1a — Retrieve documents for the whole question
@@ -82,23 +84,23 @@ Replace Person 1–4 with names after the team meeting. Dates are team targets f
 - [ ] **Nov 16** — On one domain, test a ranking change that rewards matches to the requested period. Use the same candidates for both runs.
 - [ ] **Nov 23** — Report the change in training nDCG@10 and explain two examples where the rankings differed.
 
-### Group 1b — Retrieve documents for each reasoning step
+### Group 2a — Retrieve passages for a question in a conversation
 
-**Person 3 — Find candidate documents**
-- [ ] **Nov 10** — Generate candidates for each step on one training domain and share the file with Person 4.
-- [ ] **Nov 16** — Compare two queries on that domain, the step alone and the step plus the original question. Keep the candidate count fixed.
-- [ ] **Nov 23** — Compare recall across domains and document when adding the original question helps or hurts.
+**Person 3 — Find candidate passages for each target turn**
+- [ ] **Nov 10** — Load one 2a training domain. Run BM25 using only the current question and share the ranked passage IDs and scores for each target turn with Person 4.
+- [ ] **Nov 16** — Repeat the search with earlier conversation turns included. Use the same questions, corpus, and candidate count so the only change is the added history.
+- [ ] **Nov 23** — Compare how many relevant passages each version finds across training domains. Document one follow-up question where the history helps explain what the speaker means.
 
-**Person 4 — Rank candidates for each step**
-- [ ] **Nov 10** — Reproduce the baseline step-level score on one training domain.
-- [ ] **Nov 16** — On the same candidates, compare the existing reranker with a version that gives extra weight to dates or terms in the step.
-- [ ] **Nov 23** — Report the change in training nDCG@10 and explain two examples where the rankings differed.
+**Person 4 — Rank passages and evaluate each target turn**
+- [ ] **Nov 10** — Set up the 2a scorer using the training relevance labels. Score Person 3’s one-domain BM25 run to establish the baseline.
+- [ ] **Nov 16** — Rerank the same BM25 candidates with the team’s existing embedding model. Compare ranking by the current question alone with ranking by the question plus the previous turn.
+- [ ] **Nov 23** — Report training nDCG@10 for BM25 and both reranking variants. Show two follow-up questions and explain which passages moved into or out of the top ten.
 
 ### Shared milestones
 
 - [ ] **Team meeting** — Fill in the four names and confirm the class deadline and required deliverables.
 - [ ] **Nov 23** — Each person opens a pull request with their experiment notes, run command, and results. Their partner reviews it.
 - [ ] **Nov 30 · Group 1a** — Combine the settings chosen on train, score the whole-question run on dev, and record nDCG@10 alongside the 1a baseline.
-- [ ] **Nov 30 · Group 1b** — Combine the settings chosen on train, score the step-level run on dev, and record nDCG@10 alongside the 1b baseline.
+- [ ] **Nov 30 · Group 2a** — Combine the retrieval and ranking settings chosen on train. Score the target turns on dev and compare nDCG@10 with the current-question-only BM25 baseline.
 - [ ] **Dec 2** — Assemble the class deliverables. Each person contributes a result and an example that explains it.
 - [ ] **Dec 4 (tentative)** — Submit the class project by the confirmed course deadline.
