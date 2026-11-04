@@ -104,3 +104,13 @@ Replace Person 1–4 with names after the team meeting. Dates are team targets f
 - [ ] **Nov 30 · Group 2a** — Combine the retrieval and ranking settings chosen on train. Score the target turns on dev and compare nDCG@10 with the current-question-only BM25 baseline.
 - [ ] **Dec 2** — Assemble the class deliverables. Each person contributes a result and an example that explains it.
 - [ ] **Dec 4 (tentative)** — Submit the class project by the confirmed course deadline.
+
+### Weekly timeline (2026)
+
+| Week | Dates | What to finish |
+|---|---|---|
+| Week 1 | Nov 3–9 | Choose roles and confirm the course deadline. Each pair picks one training domain and prepares its first search run. |
+| Week 2 | Nov 10–16 | **Nov 10:** Share baseline passages within each pair. **Nov 16:** Group 1a tests candidate counts and date matching. Group 2a tests whether earlier turns help find and rank passages. |
+| Week 3 | Nov 17–23 | Finish training experiments, choose settings, and explain the results with examples. Open experiment pull requests by **Nov 23** for partner review. |
+| Week 4 | Nov 24–30 | Each pair combines its chosen settings and scores its system on held-out development data. Record both baseline comparisons by **Nov 30**. |
+| Week 5 | Dec 1–4 | Assemble the class deliverables by **Dec 2**. Review together and submit by the confirmed course deadline (**Dec 4** is tentative). |
