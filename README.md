@@ -65,3 +65,40 @@ Open decisions: team name, registration contact, 1a vs 1b split.
 - Retrieve only from the organizers' corpus; no outside collections for official runs.
 - Never try to infer or rebuild the hidden test answers.
 - Disclose every model and API in the system paper.
+
+## Class project progress
+
+Replace Person 1–4 with names after the team meeting. Dates are team targets for 2026. December 4 is the tentative class deadline.
+
+### Group 1a — Retrieve documents for the whole question
+
+**Person 1 — Find candidate documents**
+- [ ] **Nov 10** — Reproduce the training baseline on one domain and share the candidate file with Person 2.
+- [ ] **Nov 16** — Resolve the failed top-1,000 training run. Compare how many relevant documents appear in the top 300 versus the top 1,000 on one domain.
+- [ ] **Nov 23** — Record recall and runtime across domains and recommend a candidate count.
+
+**Person 2 — Rank candidates for the whole question**
+- [ ] **Nov 10** — Review 15–20 training questions and identify cases where a highly ranked passage covers the wrong period.
+- [ ] **Nov 16** — On one domain, test a ranking change that rewards matches to the requested period. Use the same candidates for both runs.
+- [ ] **Nov 23** — Report the change in training nDCG@10 and explain two examples where the rankings differed.
+
+### Group 1b — Retrieve documents for each reasoning step
+
+**Person 3 — Find candidate documents**
+- [ ] **Nov 10** — Generate candidates for each step on one training domain and share the file with Person 4.
+- [ ] **Nov 16** — Compare two queries on that domain, the step alone and the step plus the original question. Keep the candidate count fixed.
+- [ ] **Nov 23** — Compare recall across domains and document when adding the original question helps or hurts.
+
+**Person 4 — Rank candidates for each step**
+- [ ] **Nov 10** — Reproduce the baseline step-level score on one training domain.
+- [ ] **Nov 16** — On the same candidates, compare the existing reranker with a version that gives extra weight to dates or terms in the step.
+- [ ] **Nov 23** — Report the change in training nDCG@10 and explain two examples where the rankings differed.
+
+### Shared milestones
+
+- [ ] **Team meeting** — Fill in the four names and confirm the class deadline and required deliverables.
+- [ ] **Nov 23** — Each person opens a pull request with their experiment notes, run command, and results. Their partner reviews it.
+- [ ] **Nov 30 · Group 1a** — Combine the settings chosen on train, score the whole-question run on dev, and record nDCG@10 alongside the 1a baseline.
+- [ ] **Nov 30 · Group 1b** — Combine the settings chosen on train, score the step-level run on dev, and record nDCG@10 alongside the 1b baseline.
+- [ ] **Dec 2** — Assemble the class deliverables. Each person contributes a result and an example that explains it.
+- [ ] **Dec 4 (tentative)** — Submit the class project by the confirmed course deadline.
