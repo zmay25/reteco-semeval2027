@@ -56,7 +56,7 @@ For the paper later: keep model names and versions, prompts, settings and seeds 
 | Zach | repo, dense re-rank | Mac Studio (64 GB) |
 | Linh | TBD | |
 | Augustine | TBD | NVIDIA GPU laptop |
-| Luca | TBD | lab VM (GPUs, API keys) |
+| Luca | Write, edit final deliverable | lab VM (GPUs, API keys) |
 
 Open decisions: team name, registration contact, 1a vs 1b split.
 
