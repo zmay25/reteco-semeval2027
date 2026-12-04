@@ -31,3 +31,14 @@ Slices: `slices_train.md` (`scripts/slice_results.py --track 1a`).
 
 - Win, travel `192426_1117`: "Can a German citizen visit Shenzhen for 6 days and go to Hong Kong for a day without a visa? ... In Dec 2024". BM25 ranks general China visa-free pages and has no gold page in its top 100. Dense ranks first the page saying German citizens can enter visa-free "since November 30, 2024" (0 -> 0.64).
 - Failure, hsm `13811_708`: "How accurate was the measurement of the period of Earth's orbit in the 19th Century?" BM25 has the gold page on 19th-century theories of the sun's energy at 1. Dense ranks a page on the modern cesium time standard first and drops gold to 17 (0.47 -> 0): right topic, wrong era.
+
+## Success rate and failure patterns (train)
+
+`failures_train.md` (`scripts/failure_patterns.py --track 1a`). Success = a gold document in the top 10.
+
+- 55% macro (BM25 alone 26%). Best: politics 70%, workplace 68%, law 67%, hsm 64%. Worst: bitcoin 37%, quant 42%, travel 46%, history 48%.
+- Two kinds of failure. In history, travel, monero and quant BM25 never retrieves gold (history 45%), so no re-ranker can help. In cardano, economics, hsm and law gold is in the pool but ranked too low.
+- Pool misses have longer questions (median 164 words vs 115 for hits) and more century-scale ones (19% vs 13%). In 12 random pool misses about half had a gold document about the answer, which the question never names. `78923_19`: gold is a biography of Colonel Patrick Stewart that never mentions the "Patrick Stewart Bank" the question asks about.
+- Re-rank misses are near misses: gold is at dense rank 11-30 in 55% of them. Only 16% are cases where BM25 had gold in its top 10 and dense pushed it out.
+- Dense follows the dates in the question. For questions naming a year, decade or century, gold the re-rank finds mentions that period more often (42%) than gold it misses (33%), and 46% of the wrong documents in its top 10 mention it. `81918_1014` (politics): the question gives 2007 as context but asks whether Hamas has support now. Gold is 2023-2025 polling; dense ranks 2006 election articles first.
+- Not related to failure: explicit dates in the question, words like "recent" or "still", the non-temporal flag, documents cut at 2000 chars for embedding.
