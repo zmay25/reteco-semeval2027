@@ -1,0 +1,1 @@
+{"who":"Augustine","summary":"1b best: BM25 top-1000 re-ranked by meaning, no guidance fields; K chosen on train","dev":{"1a":null,"1b":0.3153},"train":{"1a":null,"1b":0.2556}}
