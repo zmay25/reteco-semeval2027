@@ -5,6 +5,7 @@ Tune on **train**; **dev** is the held-out check. Best dev 1a first.
 
 | Experiment | Who | dev 1a | dev 1b | train 1a | train 1b | Notes |
 |---|---|---:|---:|---:|---:|---|
+| [2026-12-04-1a-dense-noguid-k1000](experiments/2026-12-04-1a-dense-noguid-k1000/NOTES.md) | Augustine | 0.2973 | — | 0.2416 | — | 1a best: BM25 top-1000 re-ranked by meaning, no guidance fields; K chosen on train |
 | [2026-10-21-dense-rerank-k1000](experiments/2026-10-21-dense-rerank-k1000/NOTES.md) | Zach | 0.2943 | 0.3160 | — | — | Current best: re-rank BM25 top-1000 by meaning |
 | [2026-10-21-dense-rerank-k300](experiments/2026-10-21-dense-rerank-k300/NOTES.md) | Zach | 0.2872 | 0.2954 | 0.2290 | 0.2426 | Re-rank BM25 top-300 by meaning (nomic-embed-text via Ollama) |
 | [2026-10-21-bm25-temporal-queries](experiments/2026-10-21-bm25-temporal-queries/NOTES.md) | Zach | 0.1190 | 0.1230 | 0.1136 | 0.1069 | Adds time anchors, signals and the guidance summary to each query |
