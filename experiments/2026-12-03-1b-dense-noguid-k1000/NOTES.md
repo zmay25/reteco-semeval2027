@@ -22,3 +22,14 @@ Run: `make dense SPLIT=train TRACKS=1b GUIDANCE=no K=1000`, then `SPLIT=dev`. Re
 
 - Steps with no gold document in the pool drop from 42% (top 300) to 25% (top 1000, macro over domains). But steps whose gold is in the pool and not in the top 10 rise from 16% to 30%: more candidates means more near misses for the re-ranker. A stronger re-ranker is now the bigger lever.
 - "Century or longer" is still the hardest granularity (0.153 macro), followed by sub-day/technical (0.163). Slices: `slices_train.md`.
+
+## Success rate and failure patterns (train)
+
+`failures_train.md` (`scripts/failure_patterns.py --track 1b`). Success = a gold document in the top 10.
+
+- 45% macro (BM25 alone 20%). Best: politics 69%, genealogy 63%, workplace 58%, hsm 56%. Worst: bitcoin 27%, quant 32%, history 37% (iota is 19% but has only 16 steps).
+- Two kinds of failure. BM25 never retrieves gold for 56% of history steps, and for 37-38% in travel, monero and bitcoin. In cardano (49%), quant, hsm, law and economics the gold is in the pool more often but ranked too low.
+- Pool misses have longer questions (median 174 words vs 134 for hits) and more century-scale ones (22% vs 13%).
+- Re-rank misses are near misses: gold is at dense rank 11-30 in 57% of them. Only 13% are cases where BM25 had gold in its top 10 and dense pushed it out.
+- Dense follows the dates in the question. For steps whose question names a year, decade or century, gold the re-rank finds mentions that period more often (57%) than gold it misses (40%), and about half of the wrong documents in its top 10 mention it. Examples are in the 1a notes.
+- Not related to failure: explicit dates in the question, words like "recent" or "still", the non-temporal flag, documents cut at 2000 chars for embedding.
