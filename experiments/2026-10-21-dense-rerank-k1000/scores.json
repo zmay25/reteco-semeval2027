@@ -1,1 +1,1 @@
-{"who":"Zach","summary":"Current best: re-rank BM25 top-1000 by meaning","dev":{"1a":0.2943,"1b":0.3160},"train":{"1a":null,"1b":null}}
+{"who":"Zach","summary":"Re-rank BM25 top-1000 by meaning, with guidance fields","dev":{"1a":0.2943,"1b":0.3160},"train":{"1a":null,"1b":null}}
