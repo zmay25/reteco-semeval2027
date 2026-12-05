@@ -1,4 +1,4 @@
-# 1a dense re-rank without guidance, top 1000 (current 1a best)
+# 1a dense re-rank without guidance, top 1000
 
 What: stage 1 is the official 1a BM25 query (the question only), nothing from `guidance_*.jsonl`. Stage 2 re-ranks the BM25 top 1000 by cosine similarity with nomic-embed-text (`0a109f422b47`, Ollama 0.40.13). K was chosen on train (300 vs 1000), then dev was run once.
 Run: `make pools SPLIT="train dev" TRACKS=1a GUIDANCE=no`, then `make dense SPLIT=train TRACKS=1a GUIDANCE=no K=300` and `K=1000`, then `SPLIT=dev K=1000`. Most 1a candidates were already embedded by the 1b runs, so on an M4 MacBook (16 GB) this took about 30 minutes in total.
