@@ -1,0 +1,240 @@
+\documentclass[11pt]{article}
+\usepackage[final]{acl}
+\usepackage{times}
+\usepackage{latexsym}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{inconsolata}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\setlength\titlebox{13\baselineskip}
+\raggedbottom
+
+\title{Team 8 at SemEval-2027 Task 1: Re-ranking with Small Local Models and a Time Prompt}
+
+\author{Augustine Antony Joy \\
+  University of Colorado Boulder \\
+  \texttt{augustine.joy@colorado.edu} \\\And
+  Luca Anna Palasti \\
+  University of Colorado Boulder \\
+  \texttt{luca.palasti@colorado.edu} \\\AND
+  Linh K Tran \\
+  University of Colorado Boulder \\
+  \texttt{linh.tran-4@colorado.edu} \\\And
+  Zachary Malen \\
+  University of Colorado Boulder \\
+  \texttt{zachary.malen@colorado.edu} \\}
+
+\begin{document}
+\maketitle
+\begin{abstract}
+We describe a system for Track 1 of RETECO, the SemEval-2027 shared task on reasoning-oriented retrieval. A system must find documents that match the subject of a question and the time it asks about, for the whole question (subtask 1a) or for each step of a supplied plan (subtask 1b). Our system runs small models on one laptop and trains nothing. BM25 collects 1,000 candidates per query, the embedding model nomic-embed-text re-orders them by meaning, and Qwen3.5-4B re-orders the top 15 after stating what time the answer should be about. On dev, the dense re-rank raises macro nDCG@10 from the BM25 baseline's 0.1147 to 0.2973 in 1a and from 0.1177 to 0.3153 in 1b, and the LLM stage lifts these to 0.3167 and 0.3296. The LLM gain is small and not significant at the 0.05 level, but it helps about twice as many queries as it hurts. Fusing with BM25 lowered the scores, and the task's guidance files gave no consistent gain. Counted over all train queries, most failures have no relevant document in the BM25 pool, which no re-ranker can fix. Averaged over domains, relevant documents in the pool but outside the top ten are the more common failure.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+Some questions cannot be answered without the right period. For ``How accurate was the measurement of the period of Earth's orbit in the 19th Century?'', a page on the modern cesium time standard is on topic but answers a different question. A retriever that matches the subject and ignores the period returns such pages. Track 1 of RETECO, a SemEval-2027 shared task on reasoning-oriented retrieval \citep{abdallah2026reteco}, tests this. Given a temporally grounded question and a domain corpus, a system ranks documents that are on topic and about the time the question needs. Subtask 1a ranks documents for the whole question, and subtask 1b ranks them for each step of a supplied step-by-step plan. The questions and the 13 domain corpora come from TEMPO \citep{abdallah2026tempo}.
+
+We study how far small models running on one laptop get on this task. Our system has three stages and trains nothing. The official BM25 baseline collects 1,000 candidates per query, the embedding model nomic-embed-text re-orders them by meaning, and the language model Qwen3.5-4B re-orders the top 15 after first stating what time the answer should be about. The system does not read the task's guidance files, which add time annotations to each question, because they gave no consistent gain in our runs.
+
+On the dev set, the dense re-rank more than doubles the official baseline in both subtasks, from 0.1147 to 0.2973 nDCG@10 in 1a and from 0.1177 to 0.3153 in 1b. The LLM re-rank raises the scores to 0.3167 and 0.3296. The gain is small, but the LLM re-rank helps about twice as many queries as it hurts: 144 against 77 questions in 1a and 275 against 117 steps in 1b (paired randomization test, $p = 0.050$ and $p = 0.089$, so neither is below 0.05). Counted over all train queries, 61\% of the 1a questions and 69\% of the 1b steps that the dense re-rank fails have no relevant document anywhere in the BM25 pool, most of them from the history domain. Averaged over domains, relevant documents in the pool but outside the top ten are the more common failure.
+
+Our contributions are:
+
+\begin{itemize}[nosep,leftmargin=*]
+\item a three-stage system of small local models that reaches 0.3167 (1a) and 0.3296 (1b) dev nDCG@10 without the guidance files, about 2.8 times the official baseline;
+\item an LLM re-rank that states the time the answer should be about before grading documents, with an analysis of where it helps and where it hurts;
+\item a rerun on a second machine that reproduces the dense scores within 0.0005, and negative results for a smaller pool, for fusing with BM25 and for the guidance files;
+\item an error analysis by domain and time granularity that separates relevant documents missing from the pool from those ranked too low.
+\end{itemize}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig_pipeline.pdf}
+  \caption{Our three-stage system. BM25 collects 1,000 candidates per query, nomic-embed-text re-orders them by cosine similarity, and Qwen3.5-4B re-orders the top 15 after naming the time the answer should be about. The model's expected grade for each document is fused with the dense rank by reciprocal rank fusion (RRF). The numbers under each stage are dev macro nDCG@10 after that stage, for 1a and 1b.}
+  \label{fig:pipeline}
+\end{figure*}
+
+\section{Related Work}
+\label{sec:related}
+\paragraph{Temporal retrieval.} Temporal information retrieval uses the time expressed in documents and queries to rank documents better \citep{campos2014survey}. \citet{li2003time} found a class of queries that favors very recent documents and built document time into query-likelihood and relevance models. Work on question answering showed that the answer to the same question can change with the time it refers to: TimeQA \citep{chen2021timeqa} collects time-sensitive questions, and SituatedQA \citep{zhang2021situatedqa} asks systems to answer under a given temporal or geographical context. TEMPO \citep{abdallah2026tempo}, the source of RETECO Track 1, combines temporal reasoning with reasoning-intensive retrieval. Its 1,730 questions across 13 domains require tracking changes, identifying trends or comparing evidence across periods, and each comes with a step-by-step retrieval plan.
+
+\paragraph{Reasoning-intensive retrieval.} BRIGHT \citep{su2024bright} collects queries whose relevant documents cannot be found by keyword or semantic matching alone. Strong embedding models score poorly on it, and adding explicit reasoning about the query improves retrieval by up to 12.2 points. Our time step applies this idea to one property of the query: the model states the time the answer should be about before it grades documents.
+
+\paragraph{Re-ranking a first-stage pool.} In BEIR \citep{thakur2021beir}, BM25 \citep{robertson2009bm25} was a strong zero-shot baseline across domains, and re-ranking models gave the best results on average at a high computational cost. \citet{nogueira2019bert} re-ranked passages with BERT, and dense retrievers such as DPR \citep{karpukhin2020dpr} encode queries and passages separately and match them by vector similarity. We embed only the BM25 pool with an off-the-shelf model, so the re-rank needs no training and computes one embedding per pooled document.
+
+\paragraph{LLM re-rankers.} Prompted LLMs can re-rank passages without training. \citet{sun2023rankgpt} found that instructed ChatGPT and GPT-4 are competitive with, and sometimes better than, supervised re-rankers. Pointwise rankers grade one document at a time. \citet{zhuang2024beyond} showed that graded relevance labels work better than a yes/no choice, and they score a document by its expected relevance under the label probabilities. We use the same scoring with a 4B model and add the stated time to the grading prompt. To combine rankings we use reciprocal rank fusion \citep{cormack2009rrf}, which needs only ranks.
+
+\section{Task and Data}
+\label{sec:data}
+Track 1 covers 13 domains: bitcoin, cardano, economics, genealogy, history, hsm, iota, law, monero, politics, quant, travel and workplace. Each domain has its own corpus of Stack Exchange text, and a system ranks documents only from the corpus of the query's domain. All questions and documents are in English. We use the published data \citep{reteco2026data} at revision \texttt{c21e10ba}, which is version 1.1. This version removed exact duplicate texts from the corpora, leaving 1,167,159 documents, from 9,680 in iota to 200,252 in history. The train split has 1,211 questions with 2,762 steps, and the dev split has 519 questions with 1,214 steps. History alone holds 240 of the dev questions, while iota has 3. We call a 1a question or a 1b step a query. The hidden SemEval test set is separate, and we did not use it.
+
+Each question also has a guidance record, which the dataset card describes as temporal metadata and gold passage annotations. The query part has fields such as time anchors, temporal signals, a summary and the expected time granularity, and the gold part lists the gold documents by ID with the times they mention. The card names the original query as the official system input, and our final system reads only the query text. An earlier version of our system added the time anchors, temporal signals and events to the BM25 query, plus the summary for 1a, and Section~\ref{sec:results} compares it with the final system. We use the expected granularity only to group queries in the error analysis.
+
+The score is nDCG@10 \citep{jarvelin2002ndcg} with binary relevance: a document is relevant if it is on the query's gold list. For 1b, each step is a query with its own gold documents. The scorer computes nDCG@10 per query with \texttt{pytrec\_eval} \citep{vangysel2018pytreceval}, averages it within each domain and then over the 13 domains, so iota counts as much as history. We load the data and score runs with the official starter kit \citep{reteco2026kit}. Its separate scorer script reproduces our LLM scores exactly from the run files and our dense scores within 0.0003.
+
+\section{System}
+\label{sec:system}
+The system ranks the documents of the query's domain in three stages (Figure~\ref{fig:pipeline}). BM25 builds a wide candidate pool, an embedding model re-orders that pool by meaning, and a small language model re-orders the top 15 with the time of the answer in mind. Nothing is trained, and all three stages ran on one laptop, a MacBook Pro with an Apple M4 chip and 16 GB of memory.
+
+\paragraph{Stage 1: BM25 pool.} We run the official BM25 baseline from the task's starter kit \citep{reteco2026kit}. It tokenizes text with the Lucene analyzer from Pyserini \citep{lin2021pyserini} and scores documents with gensim's implementation of Lucene's BM25 \citep{robertson2009bm25,rehurek2010gensim}, with $k_1 = 0.9$ and $b = 0.4$. We keep the top $K = 1{,}000$ documents per query. The 1a query is the question, and the 1b query is the question followed by ``Step:'' and the step instruction, as in the official baseline.
+
+\paragraph{Stage 2: dense re-rank.} We embed each query and each pooled document with nomic-embed-text \citep{nussbaum2024nomic} and sort the pool by cosine similarity. The model runs locally in Ollama 0.40.13 \citep{ollama}, model digest \texttt{0a109f422b47}. Documents are cut to their first 2,000 characters and get the prefix \texttt{search\_document:\textvisiblespace}, and queries get the prefix \texttt{search\_query:\textvisiblespace}. The 1a query is the question with HTML removed (at most 2,000 characters). The 1b query is the step instruction, a line break and the question (at most 1,500 characters). Document vectors are cached, so later runs only embed new documents.
+
+\paragraph{Stage 3: time-aware LLM re-rank.} A small instruction-tuned language model, Qwen3.5-4B \citep{qwen2026qwen35}, re-orders the top 15 documents from stage 2. It runs in Ollama (build \texttt{qwen3.5:4b}, digest \texttt{7f3251fa6878}, 4.5B parameters, NVFP4 weights) with thinking off, temperature 0 and a 4,096-token context. For each query, the model first states in one short line what time the answer should be about, such as ``19th century'', ``1933 to 1945'', ``present day'' or ``no specific time''. It then grades each of the 15 documents against the query and that time, reading the first 1,000 characters of the document with HTML removed. The grade is 3 if the document answers the question for the right time, 2 if it is relevant and about the right time, 1 if it is on the subject but about the wrong time or only partly relevant, and 0 if it is not relevant. The 1a input is the question (at most 2,000 characters), and the 1b input is the question (at most 1,500 characters) followed by the current step. Appendix~\ref{app:prompts} gives both prompts.
+
+\paragraph{Scoring and fusion.} Following \citet{zhuang2024beyond}, a document's score is its expected grade under the model's probabilities for the four digits, renormalized to sum to one, which separates documents that would get the same digit. A document gets 1 if none of the four digits is among the ten most likely tokens. The final order fuses the stage 2 rank and the grade rank by reciprocal rank fusion with constant 60 \citep{cormack2009rrf}, and documents below rank 15 keep their stage 2 order. Each query takes 16 model calls, one for the time and fifteen grades, about 12 seconds on the laptop.
+
+\paragraph{Comparison runs.} On the same pool, we also score plain BM25 and an equal-weight hybrid that fuses the BM25 and dense rankings by reciprocal rank fusion. For stage 3, we also report the grade order alone, without fusion.
+
+\section{Experiments}
+\label{sec:experiments}
+\paragraph{Tuning on train.} We chose every setting on the train split and ran each finished system once on dev. For the pool size $K$, 1,000 beat 300 on train in 8 of 13 domains for 1a (0.2416 vs 0.2253) and in 9 of 13 for 1b (0.2556 vs 0.2409; Table~\ref{tab:train}). Stage 3 costs about 12 seconds per query, so a full train run over 3,973 queries would take about 13 hours on the laptop. We therefore piloted it on the 105 train questions of hsm in 1a. There, both LLM variants scored below the dense re-rank (dense 0.3143, grade order 0.2902, fusion 0.3094). We kept the fusion because it lost less, and then ran dev once. Train thus gave no support for adding the LLM stage at all; it is in the final system because of the dev results, so dev also served to select it. On dev, hsm 1a again gets worse with the LLM stage (0.3968 to 0.3878, Table~\ref{tab:domains}). We set the top 15 and the 1,000-character cut to keep the dev runs within a day and did not tune them. The earlier guidance version (Section~\ref{sec:data}) also picked its query variant on train.
+
+\begin{table}[t]
+  \centering
+  \small
+  \begin{tabular}{@{}lrr@{}}
+    \toprule
+    System & 1a & 1b \\
+    \midrule
+    Official BM25 baseline & 0.1075 & 0.1024 \\
+    Dense re-rank, $K = 300$ & 0.2253 & 0.2409 \\
+    Dense re-rank, $K = 1{,}000$ & 0.2416 & 0.2556 \\
+    Equal-weight RRF, $K = 1{,}000$ & 0.2065 & 0.2182 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Train macro nDCG@10, used for choosing $K$.}
+  \label{tab:train}
+\end{table}
+
+\paragraph{Significance.} For the LLM stage we compare each query with the dense run. We count the queries whose nDCG@10 goes up or down and run a paired randomization test on the macro difference. In each of 10,000 rounds we flip the sign of each query's difference at random and recompute the domain-averaged difference. The p-value is the share of rounds at least as far from zero as the observed difference.
+
+\paragraph{Compute.} Embedding the extra candidates for $K = 1{,}000$ took 65 minutes for 1b train and 18 minutes for 1b dev on the laptop, and 1a reused most of these vectors. The LLM stage took about 1.7 hours for the 519 dev questions of 1a and 3.9 hours for the 1,214 dev steps of 1b.
+
+\paragraph{Run files.} We write the top 100 documents per query in TREC format, and all dev run files pass the official format checker with query and document IDs checked. The dense scores we report come from \texttt{pytrec\_eval} on the in-memory scores. A few cardano documents have identical dense scores, and the official scorer breaks these ties differently on the run files, which lowers the dense macro score by 0.0001 in 1a and 0.0003 in 1b.
+
+\paragraph{Rerun on a second machine.} A teammate reran the dense system on a Mac Studio from a fresh copy of our code, with the same data revision and Ollama 0.40.0 instead of 0.40.13. The rerun reached 0.2969 in 1a and 0.3157 in 1b, within 0.0005 of our runs. Per domain, 20 of the 26 scores are identical and the largest difference is about 0.006 (travel, 1a). We did not rerun the LLM stage.
+
+\section{Results}
+\label{sec:results}
+Table~\ref{tab:dev} gives the dev results. The dense re-rank more than doubles the official baseline in both subtasks. The LLM re-rank adds about 0.02 nDCG@10 in 1a and 0.014 in 1b on top of it and is the best system in both. Grading alone, without fusion with the dense order, gains less (0.3108 and 0.3215). Fusing the dense ranking with BM25 at equal weight lowers the score in both subtasks, as it did on train (Table~\ref{tab:train}), and in 1b so does a smaller pool of 300 candidates. The earlier version with guidance terms is within 0.003 of the dense system without them (0.2943 vs 0.2973 in 1a, 0.3160 vs 0.3153 in 1b). Across all train and dev comparisons we ran, adding the guidance terms changed scores by between $-$0.003 and +0.006, which is no consistent gain. The rerun on a second machine matches the dense scores within 0.0005.
+
+The LLM gain is small, and it helps more queries than it hurts. The fused re-rank improves 144 questions and hurts 77 in 1a, and improves 275 steps and hurts 117 in 1b; the rest do not change. The paired randomization test gives $p = 0.050$ for 1a and $p = 0.089$ for 1b. Neither is below 0.05, so the evidence for the gain is weak. Section~\ref{sec:analysis} looks at where the gain comes from.
+
+\begin{table}[t]
+  \centering
+  \small
+  \begin{tabular}{@{}lrr@{}}
+    \toprule
+    System & 1a & 1b \\
+    \midrule
+    Official BM25 baseline & 0.1147 & 0.1177 \\
+    BM25 + guidance terms$^\dagger$ & 0.1190 & 0.1230 \\
+    Equal-weight RRF of BM25 and dense & 0.2597 & 0.2399 \\
+    Dense re-rank, $K=300$ & n/a & 0.2902 \\
+    \midrule
+    Dense + guidance terms, $K=1{,}000^\dagger$ & 0.2943 & 0.3160 \\
+    Dense re-rank, $K=1{,}000$ (stage 2) & 0.2973 & 0.3153 \\
+    \quad rerun on a second machine & 0.2969 & 0.3157 \\
+    \midrule
+    + LLM, grade order only & 0.3108 & 0.3215 \\
+    \textbf{+ LLM, fused with dense (final)} & \textbf{0.3167} & \textbf{0.3296} \\
+    \bottomrule
+  \end{tabular}
+  \caption{Dev macro nDCG@10 over the 13 domains. $^\dagger$Earlier version of our system that adds guidance terms to the query.}
+  \label{tab:dev}
+\end{table}
+
+\begin{table*}[t]
+  \centering
+  \small
+  \begin{tabular}{@{}lrrrrrrrr@{}}
+    \toprule
+    & \multicolumn{4}{c}{1a} & \multicolumn{4}{c}{1b} \\
+    \cmidrule(lr){2-5}\cmidrule(l){6-9}
+    Domain & $n$ & BM25 & Dense & +LLM & $n$ & BM25 & Dense & +LLM \\
+    \midrule
+    bitcoin & 30 & .0370 & .1650 & .1603 & 56 & .0299 & .1825 & .2123 \\
+    cardano & 15 & .1027 & .2110 & .2592 & 33 & .0627 & .2318 & .2556 \\
+    economics & 25 & .0467 & .1844 & .2206 & 51 & .0463 & .2321 & .2788 \\
+    genealogy & 35 & .1949 & .3633 & .3859 & 68 & .2183 & .3793 & .3961 \\
+    history & 240 & .0873 & .2238 & .2344 & 636 & .1015 & .2392 & .2543 \\
+    hsm & 45 & .2489 & .3968 & .3878 & 105 & .2140 & .3626 & .4083 \\
+    iota & 3 & .3309 & .6576 & .6989 & 8 & .4195 & .5168 & .3661 \\
+    law & 11 & .0574 & .3929 & .4491 & 23 & .0549 & .3642 & .4351 \\
+    monero & 19 & .0320 & .1244 & .1568 & 28 & .0113 & .1733 & .1947 \\
+    politics & 45 & .2625 & .4050 & .4219 & 119 & .2371 & .4053 & .4098 \\
+    quant & 10 & .0237 & .0790 & .0742 & 15 & .0404 & .1870 & .2029 \\
+    travel & 30 & .0442 & .2393 & .2710 & 52 & .0645 & .2707 & .3381 \\
+    workplace & 11 & .0230 & .4226 & .3968 & 20 & .0297 & .5543 & .5323 \\
+    \midrule
+    \textit{macro} & 519 & .1147 & .2973 & .3167 & 1,214 & .1177 & .3153 & .3296 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Dev nDCG@10 by domain ($n$ is the number of questions or steps). +LLM is the final system.}
+  \label{tab:domains}
+\end{table*}
+
+\section{Analysis}
+\label{sec:analysis}
+\paragraph{By domain.} Table~\ref{tab:domains} gives dev nDCG@10 per domain. The dense re-rank beats BM25 in all 13 domains in both subtasks. The LLM re-rank improves on the dense ranking in 9 domains in 1a and 11 in 1b. The largest gains are in law (+0.056 in 1a, +0.071 in 1b), travel (+0.067 in 1b), cardano (+0.048 in 1a), hsm (+0.046 in 1b), iota (+0.041 in 1a, from only 3 questions) and economics (+0.036 and +0.047). It loses most in workplace in both subtasks ($-$0.026 and $-$0.022) and in iota in 1b ($-$0.151), where 4 of the 8 steps got worse; with so few steps, iota alone moves the 1b macro score by 0.012. After re-ranking, the weakest domains are quant, monero and bitcoin in both subtasks.
+
+\paragraph{Where the errors come from.} On train, the dense re-rank puts a relevant document in the top ten for 55\% of 1a questions and 45\% of 1b steps (macro over domains), against 26\% and 20\% for BM25. The failures are of two kinds. For 18\% of 1a questions and 25\% of 1b steps, no relevant document is anywhere in the BM25 top 1,000, so no re-ranker can help; in history this holds for 45\% and 56\%. For another 27\% and 30\%, a relevant document is in the pool but the re-rank leaves it outside the top ten. These are mostly near misses: in 55\% (1a) and 57\% (1b) of them the best-ranked relevant document sits at dense rank 11 to 30, just beyond the 15 documents our LLM stage sees. Only 16\% and 13\% are cases where BM25 had a relevant document in its top ten and the dense re-rank pushed it out. Counted over all train queries instead of averaged over domains, the order reverses: pool misses make up 61\% of failed 1a questions and 69\% of failed 1b steps. History causes the difference, since it has the most queries and supplies 71\% and 74\% of all pool misses. Questions with no relevant document in the pool are longer, with a median of 164 words against 115 for successful ones in 1a and 174 against 134 in 1b.
+
+\paragraph{Time.} The dense re-rank follows the dates written in the question. For train queries that name a year, decade or century, the relevant documents the re-rank finds mention that period more often than the ones it misses (42\% against 33\% in 1a, 57\% against 40\% in 1b), and about half of the wrong documents in its top ten also mention it (46\% in 1a, about 50\% in 1b). By expected granularity, questions about a century or longer are the hardest group, with a dense macro nDCG@10 of 0.128 in 1a and 0.153 in 1b on train. Two 1a train questions show a win and a loss. In travel, a question asks whether a German citizen can visit Shenzhen and Hong Kong without a visa ``in Dec 2024''. BM25 has no relevant page in its top 100, and the dense re-rank puts first the page on the rule in force ``since November 30, 2024'' (nDCG@10 from 0 to 0.64). In hsm, the question on how accurately the period of Earth's orbit was measured in the 19th century has its relevant page first under BM25, but the dense re-rank prefers a page on the modern cesium time standard and drops the relevant page to rank 17 (0.47 to 0). The LLM stage does not fix it: the model names the right period, ``19th century'', but the relevant page at dense rank 17 is outside the 15 documents it grades.
+
+\paragraph{The LLM time step.} On dev, the model names a period (a year, a range, a century or an era such as World War II) for 46\% of the 1a questions and 56\% of the 1b steps. It says ``no specific time'' for 41\% and 29\%, and refers to the present (``present day'' or a range such as ``1980s to present'') for 13\% and 14\%. The other 6 questions and 11 steps give answers that name no period, such as ``future''. The gain from the LLM re-rank is about the same with or without a named period: the mean change in nDCG@10 per query is +0.016 with a named period and +0.014 with ``no specific time'' in 1a, and +0.019 and +0.021 in 1b. We did not run the grading without the time line, so we cannot say how much of the gain the time step causes, and these numbers suggest that much of it comes from the graded relevance judgment itself. When the stated time is right, it helps. For ``Did everyone have to carry identity papers in Nazi Germany?'' the model answers ``1933 to 1945'', and the two relevant documents move from ranks 2 and 13 to 1 and 8 (0.30 to 0.62). When it is wrong, it hurts. For a 1b step of a question on whether the Tallboy bombs dropped on the Tirpitz were re-fuzed, the model answers ``1942 to 1943'', although the three raids the question names took place in 1944, and the relevant document falls from rank 1 to 5 (1.00 to 0.39). For ``when did'' questions the time is the answer, so it is not in the question. For ``When and how did Stirling's formula become adulterated?'' the model says ``no specific time'' and the relevant document drops from rank 1 to 3 (1.00 to 0.50).
+
+\section{Conclusion}
+\label{sec:conclusion}
+Small models running on one laptop more than double the official baseline on both RETECO Track 1 subtasks. A BM25 pool re-ranked by nomic-embed-text reaches 0.2973 (1a) and 0.3153 (1b) dev nDCG@10, and the dense result reproduces on a second machine. A 4B language model that first states what time the answer should be about and then grades the top 15 raises these to 0.3167 and 0.3296. It helps about twice as many queries as it hurts, but neither p-value is below 0.05. Counted over all train queries, most failures have no relevant document in the BM25 pool; averaged over domains, relevant documents in the pool but outside the top ten are the more common failure. Next, we would raise the recall of the first stage, let the LLM stage look past rank 15 (grading the top 30 would about double its run time), and run the grading without the time line to measure what the time step adds.
+
+\section*{Limitations}
+We tuned on train and ran each finished system once on dev, but dev was still used to compare systems, so it is not a blind test, and we report no result on the hidden test set. The randomization test covers only the LLM stage. The other differences come from single runs, and we read gaps below about 0.003, such as those between the dense system, its rerun and the guidance version, as ties. The macro average weights every domain equally, so iota, with 3 dev questions and 8 steps, counts as much as history, and in 1b iota alone moves the LLM gain by 0.012. The guidance comparison at $K = 1{,}000$ uses an earlier version of our code, so it is not a clean ablation, and the second machine reran only the dense system.
+
+The LLM variant was chosen on a single train domain (hsm, 1a) because a full train run takes about 13 hours. On that domain both LLM variants lost to the dense re-rank, so keeping the stage rests on dev. The top 15 and the 1,000-character cut were not tuned. We did not run the grading without the stated time, so we cannot separate the effect of the time step from that of the relevance grading (Section~\ref{sec:analysis}). The stated time can also be wrong, and for ``when did'' questions the time the model should state is the answer itself. BM25 caps what the re-rankers can find: on train, 18\% of 1a questions and 25\% of 1b steps have no relevant document in its top 1,000. Finally, we tried one embedding model and one language model, both small, and fine-tuned neither.
+
+\section*{Team Contributions}
+All four authors contributed equally.
+
+\begin{itemize}[nosep,leftmargin=*]
+\item \textbf{Augustine Antony Joy (1a):} candidate pool for whole questions. Reproduced the BM25 baseline, compared pools of 300 and 1,000 documents and chose the pool size.
+\item \textbf{Luca Anna Palasti (1a):} ranking for whole questions. Reviewed train questions where top documents cover the wrong period, tested ranking changes that favor the requested period and edited the final paper.
+\item \textbf{Linh K Tran (1b):} candidate pool for steps. Compared queries made of the step alone with queries that add the original question.
+\item \textbf{Zachary Malen (1b):} ranking for steps. Built the team repository and the dense re-ranking pipeline and wrote the first draft of the paper.
+\end{itemize}
+
+\bibliography{references}
+
+\appendix
+
+\section{Prompts}
+\label{app:prompts}
+Each prompt is sent to Qwen3.5-4B as a single user message. The parts in angle brackets are filled in for each query: $\langle$\textit{query}$\rangle$ is the query text, $\langle$\textit{time}$\rangle$ is the model's one-line answer to the time prompt, and $\langle$\textit{document}$\rangle$ is the first 1,000 characters of the document with HTML removed.
+
+\par\vspace{8pt}\noindent\textbf{Time prompt.}\par\vspace{4pt}
+\noindent\fbox{\begin{minipage}{\dimexpr\columnwidth-2\fboxsep-2\fboxrule\relax}\small\ttfamily\raggedright\microtypesetup{protrusion=false}
+Question:\\
+\textnormal{$\langle$\textit{query}$\rangle$}\\[5pt]
+What time should the answer to this question be about? Think about whether it asks about the present, a specific date or period, or a change between periods. Reply with one short line only, for example "present day", "1936", "19th century", "1979 to 1989" or "no specific time".
+\end{minipage}}
+
+\par\vspace{8pt}\noindent\textbf{Grading prompt.}\par\vspace{4pt}
+\noindent\fbox{\begin{minipage}{\dimexpr\columnwidth-2\fboxsep-2\fboxrule\relax}\small\ttfamily\raggedright\microtypesetup{protrusion=false}
+Grade how useful a document is for answering a question. Pay attention to time.\\
+3 = answers the question for the right time\\
+2 = relevant and about the right time\\
+1 = right topic but the wrong time, or only partly relevant\\
+0 = not relevant\\[5pt]
+Question:\\
+\textnormal{$\langle$\textit{query}$\rangle$}\\[5pt]
+Time the answer should be about: \textnormal{$\langle$\textit{time}$\rangle$}\\[5pt]
+Document:\\
+\textnormal{$\langle$\textit{document}$\rangle$}\\[5pt]
+Reply with one digit from 0 to 3.
+\end{minipage}}
+
+\end{document}
