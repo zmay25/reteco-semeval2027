@@ -9,7 +9,7 @@ Our team's code for **SemEval-2027 Task 1 (RETECO), Track 1: time-aware retrieva
 | | 1a | 1b |
 |---|---:|---:|
 | Official BM25 baseline | 0.1147 | 0.1177 |
-| **Ours: BM25 top-1000 + dense re-rank** | **0.2943** | **0.3160** |
+| **Ours: Dense top 15 re-ranked by qwen3.5:4b with the time in mind ** | **0.3167** | **0.3296** |
 
 Full leaderboard: [RESULTS.md](RESULTS.md)
 
