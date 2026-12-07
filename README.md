@@ -54,7 +54,10 @@ For the paper later: keep model names and versions, prompts, settings and seeds 
 | Person | Focus | Machine |
 |---|---|---|
 | Zach | repo, dense re-rank | Mac Studio (64 GB) |
-| Linh | TBD | |
+| Linh | candidate pool for steps.
+Compared queries made of the step alone with
+queries that add the original question.
+ | Macbook Pro 16 GB |
 | Augustine | TBD | NVIDIA GPU laptop |
 | Luca | Write, edit final deliverable | lab VM (GPUs, API keys) |
 
