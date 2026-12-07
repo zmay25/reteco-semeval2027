@@ -1,0 +1,1 @@
+{"who":"Augustine","summary":"1a best: dense top 15 re-ranked by qwen3.5:4b with the time in mind, RRF with dense; variant chosen on a train pilot (hsm)","dev":{"1a":0.3167,"1b":null},"train":{"1a":null,"1b":null}}

@@ -1,4 +1,4 @@
-# Dense re-rank, top 1000 (current best)
+# Dense re-rank, top 1000
 
 What: as K=300, but re-ranks 1,000 documents per query.
 Run: `make dense` (default K=1000). The first run embeds many documents; later runs reuse `runs/emb_cache.sqlite`.
