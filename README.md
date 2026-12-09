@@ -55,7 +55,7 @@ For the paper later: keep model names and versions, prompts, settings and seeds 
 |---|---|---|
 | Zach | repo, dense re-rank | Mac Studio (64 GB) |
 | Linh | candidate pool for steps| Macbook Pro 16 GB |
-| Augustine | TBD | NVIDIA GPU laptop |
+| Augustine | candidate pool for whole questions, LLM re-rank | NVIDIA GPU laptop |
 | Luca | Write, edit final deliverable | lab VM (GPUs, API keys) |
 
 Open decisions: team name, registration contact, 1a vs 1b split.
@@ -100,8 +100,8 @@ Replace Person 1–4 with names after the team meeting. Dates are team targets f
 - [x] **Nov 23** — Each person opens a pull request with their experiment notes, run command, and results. Their partner reviews it.
 - [x] **Nov 30 · Group 1a** — Combine the settings chosen on train, score the whole-question run on dev, and record nDCG@10 alongside the 1a baseline.
 - [x] **Nov 30 · Group 1b** — Combine the settings chosen on train, score the step-level run on dev, and record nDCG@10 alongside the 1b baseline.
-- [ ] **Dec 2** — Assemble the class deliverables. Each person contributes a result and an example that explains it.
-- [ ] **Dec 4 (tentative)** — Submit the class project by the confirmed course deadline.
+- [x] **Dec 2** — Assemble the class deliverables. Each person contributes a result and an example that explains it.
+- [x] **Dec 4 (tentative)** — Submit the class project by the confirmed course deadline.
 
 ### Weekly timeline (2026)
 
